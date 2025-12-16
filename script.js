@@ -78,26 +78,24 @@ const LearnerSubmissions = [
 
 function getLearnerData(course, ag, submissions) {
   // here, we would process this data to achieve the desired result.
-  const result = []
-  // Create a loop that runs through the length of LearnerSubmissions
-  // Get the learner's id at each index of LearnerSubmissions
-  // At each iteration output the learner's id as an object 
-  // for (let i = 0; i < submissions.length; i++){
-  //   let studentObject = {};
-  //   studentObject['id'] = getLeanerId(submissions);
-  //.  studentObject['avg'] = getLearnerAverage(submissions)
-  //   studentObject[i] = getLearnerScore(submissions);
-  //.  
-  //   result.push(studentObject);
-  // }
+  if (course.id !== ag.course_id) {
+    throw new Error("Course mismatch");
+  }
+  const result = [];
+  let learnerId = getLeanerId(submissions);
+  for (let i = 0; i < learnerId.length; i++){
+    let studentSubmissions = getSubmissions(learnerId[i], submissions);
+    let scoreData = getLearnerScore(studentSubmissions);
+    let average = getLearnerAverage(scoreData.totalScore,scoreData.totalPointsPossible);
+
+    result.push({id: learnerId[i], avg: average, ...scoreData.scores});
+  }
   return result;
 }
 
 const result = getLearnerData(CourseInfo, AssignmentGroup, LearnerSubmissions);
 
-// console.log(result);
-
-
+console.log(result);
 
 
 // const result = [
@@ -115,72 +113,68 @@ const result = getLearnerData(CourseInfo, AssignmentGroup, LearnerSubmissions);
 //     }
 //  ];
 
-// Function Description
-// // while i  is less than the length of studentArray, get the value of the learner's id at i
 
-function getLearnerAverage(studentArray) {
-  let totalScore = getLearnerScore(studentArray);
-   let totalAverage = [];
-   let average = 0;
-  for (let i = 0; i < studentArray.length; i++) {
-    for (let x = 0; x < AssignmentGroup.assignments.length; x++) {
-      if (totalScore[i] / AssignmentGroup.assignments[x].points_possible == studentArray[i].submission.score) {
-        
-      }
-    }
+function getLearnerAverage(totalScore, totalPointsPossible) {
+  if (totalPointsPossible === 0){
+    throw new Error("No points can be given!");
   }
+
+  return totalScore / totalPointsPossible;
 }
 
 
-
-
-
-
+ // Get Assignment id from each learner's submission
+  // Matches the assignment's id to learner's assignment id 
+ // If the assignment is not due yet ignore that assignment
+ // Substract 10% of student score if late
+ // Divide the assignment score by the learner's score
 
 
 function getLearnerScore(studentArray) {
-  // Get Assignment id from each learner's submission
-  // If the assignment is not due yet ignore that assignment
-  // Matches the assignment's id to learner's assignment id 
-  // Divide the assignment score by the learner's score
-  let studentScore = [];
-  let totalStudentScore = 0;
+  let scores = {};
+  let totalScore = 0;
+  let totalPointsPossible = 0;
   for (let i = 0; i < studentArray.length; i++) {
     for (let x = 0; x < AssignmentGroup.assignments.length; x++) {
-      if (studentArray[i].assignment_id == AssignmentGroup.assignments[x].id) {
-        // console.log("Student assignment id:", studentArray[i].assignment_id);
-        // console.log("Assignment Id: ", AssignmentGroup.assignments[x].id);
-        // console.log("Student Submission: ", studentArray[i].submission.submitted_at);
-        // console.log("Due Date; ", AssignmentGroup.assignments[x].due_at);
-        // console.log("Is Submission Due Yet: ", studentArray[i].submission.submitted_at <= AssignmentGroup.assignments[x].due_at);
-        if (studentArray[i].submission.submitted_at <= AssignmentGroup.assignments[x].due_at && AssignmentGroup.assignments[x].due_at <= "2025-12-15") {
-          totalStudentScore = studentArray[i].submission.score / AssignmentGroup.assignments[x].points_possible;
-          studentScore.push(totalStudentScore);
-        } else if (AssignmentGroup.assignments[x].due_at < studentArray[i].submission.submitted_at) {
-          totalStudentScore = (studentArray[i].submission.score - (studentArray[i].submission.score / 10)) / AssignmentGroup.assignments[x].points_possible;
-          studentScore.push(totalStudentScore);
+      if (studentArray[i].assignment_id === AssignmentGroup.assignments[x].id) {
+        let studentAssignment = AssignmentGroup.assignments[x];
+        
+        if (studentAssignment.due_at > "2025-12-15"){ 
+          continue;
         }
+        let studentScore = studentArray[i].submission.score;
+        if (studentArray[i].submission.submitted_at > studentAssignment.due_at) {
+          studentScore -= studentScore * 0.10;
+        }
+
+        scores[studentAssignment.id] = studentScore / studentAssignment.points_possible;
+        totalScore += studentScore;
+        totalPointsPossible += studentAssignment.points_possible;
       }
     }
   }
-  return studentScore;
+  return {scores, totalScore, totalPointsPossible };
 }
 
-// console.log(getLearnerScore(LearnerSubmissions));
+function getSubmissions(learnerId, studentArray) {
+  let allSubmissions = [];
+
+  for (let i = 0; i < studentArray.length; i++) {
+    if (studentArray[i].learner_id === learnerId) {
+      allSubmissions.push(studentArray[i]);
+    }
+  }
+
+  return allSubmissions;
+}
 
 
 function getLeanerId(studentArray) {
-  let currentStudentId = [];
-  for (let i = 0; i < studentArray.length; i++) {
-    // console.log("i; ", i);
-    // console.log("IdArray at I: ", currentStudentId);
-    // // console.log("currentStudentId[i]", currentStudentId[i]);
-    // console.log("studentArray[i].learner_id: ", studentArray[i].learner_id);
-    if (!currentStudentId.includes(studentArray[i].learner_id)) {
-      currentStudentId.push(studentArray[i].learner_id);
+  let ids = [];
+  for (let i of studentArray) {
+    if (!ids.includes(i.learner_id)) {
+      ids.push(i.learner_id);
     }
   }
-  return currentStudentId;
+  return ids;
 }
-
-// console.log(getLeanerId(LearnerSubmissions));
